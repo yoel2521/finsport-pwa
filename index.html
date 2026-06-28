@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="id" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>FitFinance_</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              darkbg: "#0f172a",
+              cardbg: "rgba(30, 41, 59, 0.7)",
+            },
+          },
+        },
+      };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <link rel="manifest" href="manifest.json" />
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap");
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      .page {
+        display: none;
+        opacity: 0;
+        transition: opacity 0.3s ease-in-out;
+      }
+      .page.active {
+        display: block;
+        opacity: 1;
+      }
+
+      /* Efek Kaca (Glassmorphism) & Glow Neon */
+      .glass-card {
+        background: rgba(30, 41, 59, 0.6);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+      }
+      .neon-text {
+        text-shadow: 0 0 10px rgba(34, 211, 238, 0.5);
+      }
+      input,
+      select {
+        color-scheme: dark;
+      }
+      #toast {
+        transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+      }
+    </style>
+  </head>
+  <body
+    class="bg-darkbg text-slate-200 pb-24 min-h-screen selection:bg-cyan-500 selection:text-white"
+  >
+    <header
+      class="sticky top-0 z-50 glass-card border-b border-slate-800/50 p-4 flex justify-between items-center"
+    >
+      <h1 class="text-2xl font-extrabold tracking-tight">
+        <span
+          class="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent neon-text"
+          >FitFinance_</span
+        >
+      </h1>
+      <div
+        id="sync-status"
+        class="text-xs font-semibold px-2 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-400"
+      >
+        <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Ready
+      </div>
+    </header>
+
+    <div
+      id="loading"
+      class="hidden fixed inset-0 bg-darkbg/80 backdrop-blur-sm z-50 flex justify-center items-center"
+    >
+      <div class="relative w-16 h-16">
+        <div
+          class="absolute inset-0 rounded-full border-t-2 border-cyan-400 animate-spin"
+        ></div>
+        <div
+          class="absolute inset-2 rounded-full border-b-2 border-blue-500 animate-spin flex items-center justify-center"
+        >
+          <i class="fa-solid fa-bolt text-cyan-400 text-sm"></i>
+        </div>
+      </div>
+    </div>
+
+    <main class="p-4 container mx-auto max-w-md space-y-6">
+      <section id="page-dashboard" class="page active">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xl font-bold text-slate-100">Overview</h2>
+          <span class="text-xs text-slate-400" id="current-date"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <div class="glass-card p-5 rounded-2xl relative overflow-hidden">
+            <div
+              class="absolute -right-4 -top-4 w-16 h-16 bg-cyan-500/10 rounded-full blur-xl"
+            ></div>
+            <p class="text-xs font-medium text-slate-400 mb-1">Total Saldo</p>
+            <p
+              class="text-lg font-bold text-cyan-400 tracking-tight"
+              id="dash-saldo"
+            >
+              Rp 0
+            </p>
+          </div>
+          <div class="glass-card p-5 rounded-2xl relative overflow-hidden">
+            <div
+              class="absolute -right-4 -top-4 w-16 h-16 bg-emerald-500/10 rounded-full blur-xl"
+            ></div>
+            <p class="text-xs font-medium text-slate-400 mb-1">
+              Kalori Terbakar
+            </p>
+            <p
+              class="text-lg font-bold text-emerald-400 tracking-tight"
+              id="dash-kalori"
+            >
+              0 kcal
+            </p>
+          </div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl mb-6">
+          <h3 class="text-sm font-semibold text-slate-300 mb-4">
+            <i class="fa-solid fa-chart-pie mr-2 text-cyan-500"></i>Rasio Arus
+            Kas
+          </h3>
+          <div class="relative h-48 w-full">
+            <canvas id="financeChart"></canvas>
+          </div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl mb-2">
+          <h3 class="text-sm font-semibold text-slate-300 mb-4">
+            <i class="fa-solid fa-chart-simple mr-2 text-emerald-500"></i
+            >Aktivitas Olahraga Terakhir
+          </h3>
+          <div class="relative h-48 w-full">
+            <canvas id="sportChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-finance" class="page">
+        <h2 class="text-xl font-bold mb-4 text-slate-100">Input Transaksi</h2>
+        <form
+          id="form-finance"
+          class="glass-card p-5 rounded-2xl mb-8 space-y-4"
+        >
+          <div class="grid grid-cols-2 gap-3">
+            <input
+              type="date"
+              id="fin-date"
+              required
+              class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none transition-all text-sm"
+            />
+            <select
+              id="fin-type"
+              class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none transition-all text-sm"
+            >
+              <option value="Pemasukan">Pemasukan</option>
+              <option value="Pengeluaran">Pengeluaran</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            id="fin-category"
+            placeholder="Kategori (Makan, Gaji, dll)"
+            required
+            class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none transition-all text-sm"
+          />
+          <div class="relative">
+            <span class="absolute left-4 top-3 text-slate-500 text-sm">Rp</span>
+            <input
+              type="number"
+              id="fin-amount"
+              placeholder="0"
+              required
+              class="w-full p-3 pl-10 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none transition-all text-sm"
+            />
+          </div>
+          <input
+            type="text"
+            id="fin-note"
+            placeholder="Keterangan (Opsional)"
+            class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none transition-all text-sm"
+          />
+          <button
+            type="submit"
+            class="w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white p-3 rounded-xl font-semibold shadow-[0_0_15px_rgba(6,182,212,0.3)] transition-all"
+          >
+            Simpan Data
+          </button>
+        </form>
+
+        <h3
+          class="text-sm font-bold text-slate-400 mb-3 uppercase tracking-wider"
+        >
+          Riwayat Transaksi
+        </h3>
+        <div id="list-finance" class="space-y-3"></div>
+      </section>
+
+      <section id="page-sport" class="page">
+        <h2 class="text-xl font-bold mb-4 text-slate-100">Input Aktivitas</h2>
+        <form id="form-sport" class="glass-card p-5 rounded-2xl mb-8 space-y-4">
+          <input
+            type="date"
+            id="spo-date"
+            required
+            class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
+          />
+          <input
+            type="text"
+            id="spo-activity"
+            placeholder="Jenis Olahraga (Lari, Gym, dll)"
+            required
+            class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
+          />
+          <div class="grid grid-cols-2 gap-3">
+            <div class="relative">
+              <input
+                type="number"
+                id="spo-duration"
+                placeholder="Durasi"
+                required
+                class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
+              />
+              <span class="absolute right-4 top-3 text-slate-500 text-xs"
+                >Mnt</span
+              >
+            </div>
+            <div class="relative">
+              <input
+                type="number"
+                id="spo-calories"
+                placeholder="Kalori"
+                required
+                class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
+              />
+              <span class="absolute right-4 top-3 text-slate-500 text-xs"
+                >Kcal</span
+              >
+            </div>
+          </div>
+          <input
+            type="text"
+            id="spo-note"
+            placeholder="Catatan (opsional)"
+            class="w-full p-3 bg-slate-900/50 border border-slate-700/50 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none transition-all text-sm"
+          />
+          <button
+            type="submit"
+            class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white p-3 rounded-xl font-semibold shadow-[0_0_15px_rgba(16,185,129,0.3)] transition-all"
+          >
+            Simpan Aktivitas
+          </button>
+        </form>
+
+        <h3
+          class="text-sm font-bold text-slate-400 mb-3 uppercase tracking-wider"
+        >
+          Riwayat Olahraga
+        </h3>
+        <div id="list-sport" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <nav
+      class="fixed bottom-0 w-full glass-card border-t border-slate-800/50 pb-safe z-40"
+    >
+      <div class="flex justify-around p-2">
+        <button
+          onclick="navigate('dashboard')"
+          class="nav-btn w-16 h-14 flex flex-col justify-center items-center rounded-xl text-cyan-400 bg-slate-800/50 transition-all"
+          data-target="dashboard"
+        >
+          <i
+            class="fa-solid fa-table-cells-large text-xl mb-1 drop-shadow-[0_0_8px_rgba(34,211,238,0.6)]"
+          ></i>
+          <span class="text-[10px] font-medium">Beranda</span>
+        </button>
+        <button
+          onclick="navigate('finance')"
+          class="nav-btn w-16 h-14 flex flex-col justify-center items-center rounded-xl text-slate-500 hover:text-cyan-400 transition-all"
+          data-target="finance"
+        >
+          <i class="fa-solid fa-wallet text-xl mb-1"></i>
+          <span class="text-[10px] font-medium">Finansial</span>
+        </button>
+        <button
+          onclick="navigate('sport')"
+          class="nav-btn w-16 h-14 flex flex-col justify-center items-center rounded-xl text-slate-500 hover:text-emerald-400 transition-all"
+          data-target="sport"
+        >
+          <i class="fa-solid fa-bolt text-xl mb-1"></i>
+          <span class="text-[10px] font-medium">Olahraga</span>
+        </button>
+      </div>
+    </nav>
+
+    <div
+      id="toast"
+      class="fixed bottom-28 left-1/2 transform -translate-x-1/2 bg-slate-800 border border-slate-700 text-cyan-400 px-5 py-3 rounded-xl shadow-[0_0_20px_rgba(34,211,238,0.2)] opacity-0 pointer-events-none translate-y-8 flex items-center z-50 text-sm font-medium"
+    >
+      <i class="fa-solid fa-circle-check mr-2"></i>
+      <span id="toast-msg">Success</span>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
